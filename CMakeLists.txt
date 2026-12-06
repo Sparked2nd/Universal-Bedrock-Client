@@ -1,18 +1,18 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(levilauncher_android_mod_template LANGUAGES CXX)
+project(bedrock_universal_client LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set(MOD_ID "clange_me" CACHE STRING "LeviLauncher mod package directory name")
-set(MOD_NAME "Clange Me Mod" CACHE STRING "LeviLauncher mod display name")
-set(MOD_AUTHOR "clange_me" CACHE STRING "LeviLauncher mod author")
-set(MOD_VERSION "0.1.0" CACHE STRING "LeviLauncher mod version")
-set(MOD_LIBRARY_NAME "clange_me" CACHE STRING "Native library name without lib prefix or .so suffix")
-set(MOD_MINECRAFT_VERSIONS "[\"1.26.*\"]" CACHE STRING "Raw JSON array for manifest minecraft_versions")
+set(MOD_ID "bedrock_universal_client" CACHE STRING "LeviLauncher mod package directory name")
+set(MOD_NAME "Universal Bedrock Client" CACHE STRING "LeviLauncher mod display name")
+set(MOD_AUTHOR "CustomBuild" CACHE STRING "LeviLauncher mod author")
+set(MOD_VERSION "1.0.0" CACHE STRING "LeviLauncher mod version")
+set(MOD_LIBRARY_NAME "bedrock_universal_client" CACHE STRING "Native library name without lib prefix or .so suffix")
+set(MOD_MINECRAFT_VERSIONS "[\"1.21.*\", \"26.*\"]" CACHE STRING "Raw JSON array for manifest minecraft_versions")
 set(MOD_ICON "" CACHE STRING "Optional package-relative icon path, such as icon.png")
 
 include(FetchContent)
@@ -43,10 +43,16 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/fmtlib/fmt.git
     GIT_TAG 11.2.0
 )
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.91.8
+)
+
 set(FMT_DOC OFF CACHE BOOL "Disable fmt docs" FORCE)
 set(FMT_TEST OFF CACHE BOOL "Disable fmt tests" FORCE)
 set(FMT_INSTALL OFF CACHE BOOL "Disable fmt install rules" FORCE)
-FetchContent_MakeAvailable(preloader_android nlohmann_json boost_pfr magic_enum fmt)
+FetchContent_MakeAvailable(preloader_android nlohmann_json boost_pfr magic_enum fmt imgui)
 
 FetchContent_GetProperties(preloader_android)
 set(LEVI_PRELOADER_INCLUDE_DIR "${preloader_android_SOURCE_DIR}/include")
@@ -116,10 +122,26 @@ if(LEVI_LINK_PRELOADER AND NOT TARGET preloader)
     add_subdirectory("${preloader_android_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/_preloader_android")
 endif()
 
+file(GLOB_RECURSE UBC_MODULE_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*.cpp"
+)
+
+set(IMGUI_SOURCES
+    "${imgui_SOURCE_DIR}/imgui.cpp"
+    "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+    "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+    "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+    "${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp"
+)
+
 add_library(${MOD_LIBRARY_NAME} SHARED
     src/main.cpp
     src/mod/Config.cpp
     src/mod/MyMod.cpp
+    ${UBC_MODULE_SOURCES}
+    ${IMGUI_SOURCES}
 )
 
 set_target_properties(${MOD_LIBRARY_NAME} PROPERTIES
@@ -130,6 +152,13 @@ target_include_directories(${MOD_LIBRARY_NAME}
     PRIVATE
         src
         "${LEVI_PRELOADER_INCLUDE_DIR}"
+        "${imgui_SOURCE_DIR}"
+        "${imgui_SOURCE_DIR}/backends"
+)
+
+target_compile_definitions(${MOD_LIBRARY_NAME}
+    PRIVATE
+        IMGUI_IMPL_OPENGL_ES3
 )
 
 target_compile_options(${MOD_LIBRARY_NAME}
@@ -145,6 +174,10 @@ target_link_options(${MOD_LIBRARY_NAME}
 find_library(log-lib log REQUIRED)
 target_link_libraries(${MOD_LIBRARY_NAME} PRIVATE
     ${log-lib}
+    GLESv3
+    EGL
+    android
+    z
     nlohmann_json::nlohmann_json
     Boost::pfr
     magic_enum::magic_enum
